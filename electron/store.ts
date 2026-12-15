@@ -5,7 +5,7 @@ import type { ParsedName } from './scanner.js';
 import type { MediaAsset, MediaType, Person, ScrapeLog, SeasonRating, Work } from '../src/shared.js';
 import { validateImdbTop250, type ImdbChartEntry } from './imdb-chart.js';
 import { cleanTitle, titleFields } from './title-cleanup.js';
-import { movieChineseTitle } from './movie-titles.js';
+import { linkedDoubanMovieTitle, movieChineseTitle } from './movie-titles.js';
 import { preferredMovieTitle } from './localized-movies.js';
 import { openDatabaseFile, writeSnapshot } from './database-files.js';
 
@@ -124,6 +124,19 @@ export class Store {
       for (const work of store.all<{ id: number }>("SELECT id FROM works WHERE mediaType='movie' AND imdbId IS NOT NULL AND matchState!='ignored'"))
         if (!store.hasManualTitle(work.id)) store.queueTask('wikidata', work.id);
       store.setSetting('localizedMovieTitlesV2', '1');
+    }
+    if (!store.getSetting('doubanMainlandMovieTitlesV1')) {
+      const movies = store.all<Pick<Work, 'id' | 'mediaType' | 'titleZh' | 'doubanId' | 'doubanTitleZh'>>(
+        "SELECT id,mediaType,titleZh,doubanId,doubanTitleZh FROM works WHERE mediaType='movie' AND matchState!='ignored'");
+      const queued = new Set(store.pendingTasks().filter(task => task.type === 'douban').map(task => task.workId));
+      for (const movie of movies) {
+        if (store.hasManualTitle(movie.id)) continue;
+        const title = linkedDoubanMovieTitle(movie);
+        if (title && title !== movie.titleZh) db.run('UPDATE works SET titleZh=? WHERE id=?', [title, movie.id]);
+        if (!queued.has(movie.id))
+          db.run("INSERT INTO tasks(type,workId,status,updatedAt) VALUES('douban',?,'pending',?)", [movie.id, Date.now()]);
+      }
+      store.setSetting('doubanMainlandMovieTitlesV1', '1');
     }
     return store;
   }
@@ -332,9 +345,14 @@ export class Store {
     this.setWorkFields(id, { doubanId: null, doubanTitleZh: '', doubanOverviewZh: '', doubanTags: [] });
   }
   applyDoubanTitle(id: number): void {
-    const work = this.one<{ mediaType: Work['mediaType']; imdbId: string | null; titleZh: string; doubanTitleZh: string }>(
-      'SELECT mediaType,imdbId,titleZh,doubanTitleZh FROM works WHERE id=?', [id]);
+    const work = this.one<Pick<Work, 'mediaType' | 'imdbId' | 'titleZh' | 'doubanTitleZh' | 'doubanId'>>(
+      'SELECT mediaType,imdbId,titleZh,doubanTitleZh,doubanId FROM works WHERE id=?', [id]);
     if (!work) return;
+    const mainland = linkedDoubanMovieTitle(work);
+    if (mainland) {
+      if (mainland !== work.titleZh) this.setWorkFields(id, { titleZh: mainland });
+      return;
+    }
     const sourced = work.mediaType === 'movie' ? preferredMovieTitle(work.titleZh, work.doubanTitleZh) : work.doubanTitleZh || work.titleZh;
     const cached = work.mediaType === 'movie' && work.imdbId ? this.localizedMovieTitle(work.imdbId) : null;
     this.setWorkFields(id, { titleZh: movieChineseTitle(work, cached ? preferredMovieTitle(sourced, cached.titleZh) : sourced) });

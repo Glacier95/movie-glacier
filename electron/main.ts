@@ -151,13 +151,15 @@ async function refreshDoubanWork(work: Work): Promise<string> {
     throw new Error('编号对照得到的豆瓣条目与本片 IMDb ID 不一致，已取消关联');
   }
   if (subject) {
-    const titleZh = (subject.titleZh ?? '').trim();
+    const titleZh = (work.mediaType === 'movie'
+      ? subject.movieTitleZh ?? (work.doubanId === subject.id && work.doubanTitleZh ? '' : subject.titleZh)
+      : subject.titleZh)?.trim();
     const discoveredImdbId = work.mediaType === 'movie' && !work.imdbId && /^tt\d{7,10}$/.test(subject.imdbId ?? '')
       ? subject.imdbId : null;
     store.setWorkFields(work.id, {
       doubanId: subject.id,
       ...(discoveredImdbId ? { imdbId: discoveredImdbId } : {}),
-      ...(titleZh && /[\u3400-\u9fff]/.test(titleZh) ? { doubanTitleZh: titleZh, titleZh } : {}),
+      ...(titleZh && /\p{Script=Han}/u.test(titleZh) ? { doubanTitleZh: titleZh } : {}),
       ...(subject.overviewZh?.trim() ? { doubanOverviewZh: subject.overviewZh.trim() } : {}),
       ...(subject.tagsZh?.length ? { doubanTags: subject.tagsZh } : {})
     });
@@ -297,7 +299,7 @@ async function runTasks(initialSource: 'tmdb' | 'omdb' | null): Promise<void> {
         note = await refreshDoubanWork(work);
       } else if (task.type === 'wikidata') {
         if (!(await metadata.refreshChineseTitle(work.id))) {
-          store.taskSkipped(task.id, '暂无可靠中文片名或已保留手动片名'); skipped = true;
+          store.taskSkipped(task.id, '已使用豆瓣或手动片名，或暂无可靠中文片名'); skipped = true;
         } else note = '已按 IMDb 编号更新中文片名';
       }
       if (!skipped) {

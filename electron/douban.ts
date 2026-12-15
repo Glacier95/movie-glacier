@@ -1,6 +1,6 @@
 import { BrowserWindow, session } from 'electron';
 import type { Work } from '../src/shared.js';
-import { chooseDoubanSuggestion, doubanChineseTitle, doubanSearchQueries, doubanLocalizedSeriesAliases, doubanSeasonSubjectMatches, ratingFromSearchLinks, type DoubanSearchLink, type DoubanSuggestion, type DoubanSubject } from './douban-match.js';
+import { chooseDoubanSuggestion, doubanChineseTitle, doubanMainlandMovieTitle, doubanSearchQueries, doubanLocalizedSeriesAliases, doubanSeasonSubjectMatches, ratingFromSearchLinks, type DoubanSearchLink, type DoubanSuggestion, type DoubanSubject } from './douban-match.js';
 import { lookupDoubanIdByImdb } from './douban-crosswalk.js';
 import { titleQueries } from './media-titles.js';
 
@@ -242,25 +242,31 @@ export class Douban {
 
   async readSubject(id: string, quietChallenge = false): Promise<DoubanSubject | null> {
     const window = await this.navigate(`https://movie.douban.com/subject/${encodeURIComponent(id)}/`, quietChallenge);
-    if (!await this.waitFor(window, 'strong[property="v:average"]')) await this.checkAccess(window);
+    if (!await this.waitFor(window, '#content h1')) await this.checkAccess(window, quietChallenge);
     const result = await window.webContents.executeJavaScript(`(() => {
       const rating = document.querySelector('strong[property="v:average"]')?.textContent?.trim();
       const title = document.querySelector('#content h1')?.textContent?.trim() || '';
       const year = document.querySelector('#content h1 .year')?.textContent?.match(/\\d{4}/)?.[0];
       const votes = document.querySelector('[property="v:votes"]')?.textContent?.replace(/[^0-9]/g,'');
       const imdbId = /IMDb:\\s*(tt\\d+)/i.exec(document.querySelector('#info')?.textContent || '')?.[1];
-      const titleZh = document.querySelector('#content h1 span')?.textContent?.trim() || '';
+      const heading = document.querySelector('#content h1 [property="v:itemreviewed"], #content h1 span:not(.year)')?.textContent?.trim() || '';
+      const aliasLabel = [...document.querySelectorAll('#info .pl')].find(label => /^又名\\s*[:：]?$/.test(label.textContent?.trim() || ''));
+      let aliases = '';
+      for (let node = aliasLabel?.nextSibling; node && node.nodeName !== 'BR'; node = node.nextSibling) {
+        aliases += node.textContent || '';
+      }
       const overviewZh = document.querySelector('[property="v:summary"]')?.innerText?.trim() || '';
       const tagsZh = [...document.querySelectorAll('[property="v:genre"]')].map(item => item.textContent?.trim() || '').filter(Boolean);
-      return {rating,title,year,votes,imdbId,titleZh,overviewZh,tagsZh};
+      return {rating,title,year,votes,imdbId,heading,aliases,overviewZh,tagsZh};
     })()`) as { rating?: string; title: string; year?: string; votes?: string; imdbId?: string;
-      titleZh: string; overviewZh: string; tagsZh: string[] };
+      heading: string; aliases: string; overviewZh: string; tagsZh: string[] };
     const rating = Number(result.rating);
-    if (!result.title && !result.titleZh && !result.overviewZh) return null;
+    if (!result.title && !result.heading && !result.overviewZh) return null;
     return { id, title: result.title.replace(/\s*\(\d{4}\).*/, '').trim(), year: Number(result.year) || null,
       rating: Number.isFinite(rating) && rating > 0 && rating <= 10 ? rating : null,
       votes: Number(result.votes) || null, imdbId: result.imdbId ?? null,
-      titleZh: doubanChineseTitle(result.titleZh), overviewZh: result.overviewZh, tagsZh: result.tagsZh };
+      titleZh: doubanChineseTitle(result.heading), movieTitleZh: doubanMainlandMovieTitle(result.heading, result.aliases),
+      overviewZh: result.overviewZh, tagsZh: result.tagsZh };
   }
 
   async top250(): Promise<{ rank: number; doubanId: string }[]> {

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chooseDoubanSuggestion, doubanChineseTitle, doubanGenresFromMeta, doubanTitleQueries, doubanSearchQueries, doubanLocalizedSeriesAliases, doubanSeasonSubjectMatches, ratingFromSearchLinks } from '../dist-electron/electron/douban-match.js';
+import { chooseDoubanSuggestion, doubanChineseTitle, doubanMainlandMovieTitle, doubanGenresFromMeta, doubanTitleQueries, doubanSearchQueries, doubanLocalizedSeriesAliases, doubanSeasonSubjectMatches, ratingFromSearchLinks } from '../dist-electron/electron/douban-match.js';
+
+test('movie details prefer explicit mainland aliases and otherwise use the localized heading', () => {
+  assert.equal(doubanMainlandMovieTitle('玩转脑朋友 Inside Out', '脑筋急转弯(台) / 头脑特工队（中国大陆） / Inside Out'), '头脑特工队');
+  assert.equal(doubanMainlandMovieTitle('头脑特工队 Inside Out', '玩转脑朋友(港) / 脑筋急转弯(台)'), '头脑特工队');
+  assert.equal(doubanMainlandMovieTitle('千与千寻 千と千尋の神隠し', '神隐少女(台)'), '千与千寻');
+  assert.equal(doubanMainlandMovieTitle('F1：狂飙飞车 F1: The Movie', ''), 'F1：狂飙飞车');
+  assert.equal(doubanMainlandMovieTitle('Inside Out', '脑筋急转弯(台)'), '');
+});
 
 test('suggestions identify films by title and year without confusing a series', () => {
   const work = { mediaType: 'movie', titleZh: '双峰：与火同行', titleEn: 'Twin Peaks: Fire Walk with Me', originalTitle: 'Twin Peaks: Fire Walk with Me', year: 1992 };

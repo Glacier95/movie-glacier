@@ -26,6 +26,7 @@ for (const [index, film] of films.entries()) {
   film.poster = crypto.createHash('sha1').update(film.posterUrl).digest('hex') + '.jpg';
   store.setWorkFields(film.id, { imdbId: film.imdbId, tmdbId: 100 + index, doubanId: film.doubanId,
     titleEn: film.en, doubanTitleZh: '指环王', poster: oldPoster, matchState: 'matched' });
+  if (index === 0) store.setLocalizedMovieTitle(film.imdbId, '魔戒首部曲：魔戒现身');
   const file = path.join(data, `film-${index}.mkv`); fs.writeFileSync(file, 'fixture');
   store.putAsset({ workId: film.id, root: data, path: file, kind: 'file', season: null, episode: null, size: 7, mtimeMs: 1 }, 1);
 }
@@ -72,8 +73,10 @@ try {
       if (url.pathname === '/j/subject_suggest') return json([{ id: films[0].doubanId, title: '指环王', sub_title: films[0].en, year: '2001' }]);
       const film = films.find(film => url.pathname === `/subject/${film.doubanId}/`);
       if (!film) throw new Error(`Unexpected Douban request: ${url.pathname}`);
-      return new Response(`<div id="content"><h1><span>${film.zh}</span><span class="year">(${film.year})</span></h1></div>
-        <div id="info">IMDb: ${film.imdbId}</div><strong property="v:average">9.0</strong><span property="v:votes">1000</span>
+      const heading = film === films[0] ? '魔戒首部曲：魔戒现身' : film.zh;
+      return new Response(`<div id="content"><h1><span property="v:itemreviewed">${heading} ${film.en}</span><span class="year">(${film.year})</span></h1></div>
+        <div id="info"><span class="pl">又名:</span> 魔戒首部曲（台） / ${film.zh}(中国大陆) / ${film.en}<br>
+        <span class="pl">IMDb:</span> ${film.imdbId}</div><strong property="v:average">9.0</strong><span property="v:votes">1000</span>
         <span property="v:summary">测试中文简介。</span><img src="https://movie.douban.com/poster.jpg">`,
         { headers: { 'content-type': 'text/html; charset=utf-8' } });
     });
@@ -106,9 +109,12 @@ try {
   await app.evaluate(() => { globalThis.posterMode = 'ok'; });
   await page.evaluate(id => window.library.refreshWorkMetadata(id, 'omdb'), id);
   assert.equal((await page.evaluate(id => window.library.refreshWorkMetadata(id, 'douban'), id)).failures, 0);
+  assert.equal((await page.evaluate(() => window.library.listWorks())).find(work => work.id === id).doubanTitleZh, films[0].zh);
+  assert.equal((await page.evaluate(id => window.library.refreshWorkMetadata(id, 'tmdb'), id)).failures, 0);
   const requests = await app.evaluate(() => globalThis.posterRequests);
   assert.ok(requests.some(url => url.startsWith('https://m.media-amazon.com/')));
   assert.ok(!requests.some(url => /image\.tmdb\.org|movie\.douban\.com/.test(url)), 'Douban metadata and TMDB refresh cannot replace OMDb artwork');
+  assert.ok(!requests.some(url => url.startsWith('https://query.wikidata.org')), 'confirmed Douban titles need no fallback lookup');
   for (const film of films) await page.locator('.poster-card').filter({ hasText: film.zh }).waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.poster-card img')].length === 3 &&
     [...document.querySelectorAll('.poster-card img')].every(img => img.complete && img.naturalWidth > 0));
