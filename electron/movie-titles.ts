@@ -10,6 +10,11 @@ const movieTitles: Record<string, string> = {
   tt0167260: '指环王3：王者无敌'
 };
 
+export function linkedDoubanMovieTitle(work: Pick<Work, 'mediaType' | 'doubanId' | 'doubanTitleZh'>): string {
+  return work.mediaType === 'movie' && work.doubanId && /\p{Script=Han}/u.test(work.doubanTitleZh)
+    ? work.doubanTitleZh.trim() : '';
+}
+
 export function movieChineseTitle(work: Pick<Work, 'mediaType' | 'imdbId'>, title: string): string {
   const localized = work.mediaType === 'movie' ? movieAliasById(work.imdbId)?.titleZh : undefined;
   if (localized && (!/\p{Script=Han}/u.test(title) || /^(?:父亲|父親|鸟人|鳥人|千与千寻|千與千尋)$/.test(title.trim()))) return localized;

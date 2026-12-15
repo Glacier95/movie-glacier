@@ -4,7 +4,7 @@ import { knownSeries, titleQueries } from './media-titles.js';
 import { cleanTitle } from './title-cleanup.js';
 
 export interface DoubanSubject { id: string; title: string; year: number | null; rating: number | null; votes: number | null;
-  imdbId?: string | null; titleZh?: string; overviewZh?: string; tagsZh?: string[]; }
+  imdbId?: string | null; titleZh?: string; movieTitleZh?: string; overviewZh?: string; tagsZh?: string[]; }
 export interface DoubanSearchLink { href: string; text: string; context: string; titleText?: string; meta?: string; }
 export interface DoubanSuggestion { id: string; title: string; sub_title?: string; year?: string; episode?: string; type?: string; }
 
@@ -22,6 +22,16 @@ export function doubanChineseTitle(value: string): string {
     return title.slice(0, match.index).trim();
   }
   return title;
+}
+
+export function doubanMainlandMovieTitle(heading: string, aliases: string): string {
+  for (const alias of aliases.split(/\s+[/／]\s+/)) {
+    const mainland = /^(.+?)\s*[(（]\s*(?:中国大陆|大陆|中国内地|内地)(?:译名|上映|公映)?\s*[)）]$/u.exec(alias.trim());
+    if (mainland && /\p{Script=Han}/u.test(mainland[1]!)) return cleanTitle(mainland[1]!.trim());
+  }
+  const title = doubanChineseTitle(heading).replace(/\s+\S*[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}].*$/u, '');
+  return /\p{Script=Han}/u.test(title) && !/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(title)
+    ? title : '';
 }
 
 export function doubanGenresFromMeta(meta: string): string[] {

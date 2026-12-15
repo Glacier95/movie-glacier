@@ -59,13 +59,26 @@ test('generic cache survives upgrades, retains full subtitles and protects manua
   };
   const mission = add('tt2381249', '碟中谍'), other = add('tt9876543', '未曾预设的电影'), manual = add('tt0317919', '自定义中文名');
   store.setManualFields(manual, { titleZh: '自定义中文名' });
+  const mainland = add('tt2096673', '玩转脑朋友：加长版');
+  store.setWorkFields(mainland, { doubanTitleZh: '头脑特工队', doubanId: '10533913' });
+  store.setLocalizedMovieTitle('tt2096673', '脑筋急转弯');
+  const ignored = add('tt5555555', '忽略的影片');
+  store.setWorkFields(ignored, { matchState: 'ignored' });
   store.setFavorite(mission, true); store.setRating(mission, 'imdb', null, 8, 100, 'tt2381249');
   const before = store.work(mission);
   store.setSetting('appearance-fixture', 'keep');
-  store.run("DELETE FROM settings WHERE key='localizedMovieTitlesV2'"); store.close();
+  store.run("DELETE FROM settings WHERE key IN ('localizedMovieTitlesV2','doubanMainlandMovieTitlesV1')"); store.close();
   store = await open();
   assert.ok(store.pendingTasks().some(task => task.type === 'wikidata' && task.workId === mission));
   assert.ok(!store.pendingTasks().some(task => task.type === 'wikidata' && task.workId === manual));
+  const doubanTasks = store.pendingTasks().filter(task => task.type === 'douban');
+  assert.ok(doubanTasks.some(task => task.workId === mainland));
+  assert.ok(doubanTasks.some(task => task.workId === other));
+  assert.ok(doubanTasks.every(task => task.workId !== manual && task.workId !== ignored));
+  assert.equal(store.work(mainland).titleZh, '头脑特工队');
+  store.setWorkFields(mainland, { titleZh: '脑筋急转弯：完整片名' });
+  store.applyDoubanTitle(mainland);
+  assert.equal(store.work(mainland).titleZh, '头脑特工队', 'the linked Douban title outranks cached and recently fetched translations');
   for (const [id, title] of [[mission, '碟中谍5：神秘国度'], [other, '未曾预设的电影2：新章节']]) {
     store.setLocalizedMovieTitle(store.work(id).imdbId, title); store.applyDoubanTitle(id);
     assert.equal(store.work(id).titleZh, title);

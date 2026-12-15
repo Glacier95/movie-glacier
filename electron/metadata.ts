@@ -6,6 +6,7 @@ import type { ConnectionChecks, MatchCandidate, MediaType, Person, Work } from '
 import { titleQueries } from './media-titles.js';
 import { tmdbScore, chooseTmdbCandidate } from './tmdb-match.js';
 import { movieAlias } from './movie-aliases.js';
+import { linkedDoubanMovieTitle } from './movie-titles.js';
 import { searchOmdbCandidate, lookupYear, omdbChineseTitle, omdbPeople, omdbYear, omdbQuotaMessage, omdbQuotaReached,
   safeOmdbPoster, checkOmdbYear, type OmdbCandidate } from './omdb.js';
 import { Store } from './store.js';
@@ -120,7 +121,7 @@ export class Metadata {
 
   async refreshChineseTitle(workId: number): Promise<boolean> {
     const work = this.store.work(workId);
-    if (!work || work.mediaType !== 'movie' || !work.imdbId || this.store.hasManualTitle(workId)) return false;
+    if (!work || work.mediaType !== 'movie' || !work.imdbId || linkedDoubanMovieTitle(work) || this.store.hasManualTitle(workId)) return false;
     const cached = this.store.localizedMovieTitle(work.imdbId);
     const fresh = cached && Date.now() - cached.fetchedAt < 30 * 24 * 3600_000;
     const title = fresh ? cached.titleZh

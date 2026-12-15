@@ -44,6 +44,7 @@ Summarized from development records, with the main changes for each version. Ear
 
 | 版本 / Version | 更新概括 | Summary |
 | --- | --- | --- |
+| **1.0.7** | 电影中文名优先使用豆瓣标注的大陆译名，其次使用豆瓣条目主标题；升级后更新库会补查已有电影，并保留手动片名。 | Prefer the mainland Chinese title listed by Douban, then the Douban subject title. Library updates recheck existing movies after upgrading and preserve manual titles. |
 | **1.0.6** | 修复《浪潮》（2008）继续抓取失败：实际搜索原文别名 Die Welle，并按已核实的 IMDb 身份获取资料；更新库修复已有自动条目，保留手动编辑；增加搜索缺失及打包应用回归。 | Fix continued recognition failures for The Wave (2008): search original-title aliases such as Die Welle and retrieve metadata through verified IMDb identities. Repair existing automatic entries on library updates, preserve manual edits, and cover missing search results in unit and packaged-app tests. |
 | **1.0.5** | 抓取失败及待处理日志可直接忽略资源，使用统一毛玻璃确认框；默认优先 OMDb，失败后回退 TMDB；修复电影版本词、别名、错误年份及《鸟人》《困在时间里的父亲》识别，更新库时修正自动条目；面板默认 3px／30%。 | Ignore failed or pending titles from scrape logs with an in-app glass confirmation; prefer OMDb with TMDB fallback; repair edition tags, movie aliases, release-year errors, Birdman and The Father, including existing automatic entries on library updates; default panels to 3px blur and 30% opacity. |
 | **1.0.4** | 保存单条资料时取消全库扫描。数据库写入先刷盘，定期保留本地备份，启动时可从完整副本恢复并留存损坏文件。 | Saving one edit no longer scans the library. Flush database writes to disk, keep local snapshots, and recover from a valid copy while preserving the damaged file. |
